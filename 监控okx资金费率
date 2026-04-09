@@ -1,0 +1,43 @@
+import okx.PublicData as PublicData
+import json
+import requests
+import schedule
+import time
+webhook_url=''
+apikey = ""
+secretkey = ""
+passphrase = ""
+flag = "1"  # live trading: 0, demo trading: 1
+def 监控资金费率():
+    useapi=PublicData.PublicAPI(apikey, secretkey, passphrase, False, flag)
+    fundrate=useapi.get_funding_rate(instId="ANY")
+    result=[]
+    for fund in fundrate['data']:
+        if abs(float(fund['fundingRate']))>=0.05:
+            coin=fund['instId'].split('-')
+            rate=float(fund['fundingRate'])
+            result.append((coin[0],rate))
+    if not result:
+        return
+    message0=[]
+    result.sort(key=lambda x:abs(x[1]),reverse=True)
+    for coin,rate in result:
+        line = f'{coin}:{rate}'
+        message0.append(line)
+    message = '\n'.join(message0)
+    data={'msgtype':"text",
+          'text':{
+              'content':f'资金费率异常:\n{message}'}
+          }
+    response=requests.post(webhook_url,json=data)
+schedule.every(10).seconds.do(监控资金费率)
+try:
+    while True:
+        schedule.run_pending()
+        time.sleep(1)
+except KeyboardInterrupt:
+    print('用户停止输出')
+
+
+
+
